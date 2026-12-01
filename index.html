@@ -146,7 +146,7 @@ body.is-used{background:#a8201a}
     <button class="spin" id="spin" disabled>準備中...</button>
     <p class="notice" id="notice" role="alert"></p>
     <button class="friend" id="friendBtn" hidden>友だち追加する</button>
-    <button class="reload" id="reloadBtn" hidden>読み込み直す</button>
+    <button class="reload" id="reloadBtn" hidden>ミニアプリを開き直す</button>
     <details id="ratesBox" hidden><summary>抽選のルール</summary><div class="rates" id="rates"></div></details>
   </section>
 
@@ -390,6 +390,8 @@ function fail(html){
 }
 
 let lastStep = "起動", ready = false, stallShown = false;
+/* LINEの確認画面で止まったときは、再読み込みでは直らないため、ミニアプリをLINEから開き直す */
+function relaunch(){ location.href = "https://miniapp.line.me/" + LIFF_ID; }
 function markReady(){          // 準備が終わったら、止まったときの案内を消す
   ready = true;
   try{ sessionStorage.removeItem("autoReload"); }catch(e){}
@@ -400,19 +402,19 @@ function watchStall(){         // 準備が終わらないときの案内(初回
   setTimeout(() => {
     if(ready) return;
     stallShown = true;
-    $("notice").textContent = "読み込みが終わらないときは、下のボタンを押してください。それでも進まないときは、画面を閉じて、もう一度QRコードを読み取ってください。(状態: " + lastStep + ")";
+    $("notice").textContent = "白い確認の画面が出ているときは「続行」を押してください。そのあとも進まないときは、下のボタンを押してください。それでも進まないときは、右上の×で閉じて、もう一度QRコードを読み取ってください。(状態: " + lastStep + ")";
     $("reloadBtn").hidden = false;
   }, 6000);
   setTimeout(() => {           // 20秒たっても進まないときは、1回だけ自動で読み込み直す
     if(ready) return;
-    try{ if(!sessionStorage.getItem("autoReload")){ sessionStorage.setItem("autoReload", "1"); location.reload(); } }catch(e){}
+    try{ if(!sessionStorage.getItem("autoReload")){ sessionStorage.setItem("autoReload", "1"); relaunch(); } }catch(e){}
   }, 20000);
 }
 const step = (t) => { lastStep = t; if(DEBUG && $("spin").disabled) $("spin").textContent = "準備中(" + t + ")..."; };   // 確認用: どこで止まっているか表示
 
 async function main(){
   setupRedeem(); showRates(); watchStall();
-  $("reloadBtn").onclick = () => location.reload();
+  $("reloadBtn").onclick = relaunch;
   $("friendBtn").onclick = async () => {
     try{ await liff.requestFriendship(); }
     catch(e){ try{ liff.openWindow({ url:FRIEND_URL, external:false }); }catch(_){} }
