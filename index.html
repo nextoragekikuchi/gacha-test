@@ -194,6 +194,7 @@ const SPIN_URL   = "https://gfxwexcxvbganfulcqbg.supabase.co/functions/v1/hyper-
 const FRIEND_URL = "https://line.me/R/ti/p/%40856psjif";   // 公式アカウントの友だち追加ページ
 const RATE_NOTE  = "各回、先着80名の抽選枠に、SRが1名、Rが5名含まれます。枠を過ぎた場合はNになります。参加には公式アカウントの友だち登録が必要です。";
 const DEBUG      = ENV === "dev" || location.hash === "#preview" || /[?&]debug=1/.test(location.search);   // テスト用の表示は、開発用と #preview のときだけ
+const VERSION    = "2026-12-01a";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
 const SHOW_RATES = true;    // 抽選のルールを画面に表示する
 /* rarity: SSR / SR / R / N     art: camera / sd / cf   img: 自社の画像URL(指定すると art より優先) */
 const PRIZES = [
@@ -402,7 +403,7 @@ function watchStall(){         // 準備が終わらないときの案内(初回
   setTimeout(() => {
     if(ready) return;
     stallShown = true;
-    $("notice").textContent = "白い確認の画面が出ているときは「続行」を押してください。そのあとも進まないときは、下のボタンを押してください。それでも進まないときは、右上の×で閉じて、もう一度QRコードを読み取ってください。(状態: " + lastStep + ")";
+    $("notice").textContent = "白い確認の画面が出ているときは「続行」を押してください。そのあとも進まないときは、下のボタンを押してください。それでも進まないときは、右上の×で閉じて、もう一度QRコードを読み取ってください。(状態: " + lastStep + " / 版: " + VERSION + ")";
     $("reloadBtn").hidden = false;
   }, 6000);
   setTimeout(() => {           // 20秒たっても進まないときは、1回だけ自動で読み込み直す
@@ -410,7 +411,7 @@ function watchStall(){         // 準備が終わらないときの案内(初回
     try{ if(!sessionStorage.getItem("autoReload")){ sessionStorage.setItem("autoReload", "1"); relaunch(); } }catch(e){}
   }, 20000);
 }
-const step = (t) => { lastStep = t; if(DEBUG && $("spin").disabled) $("spin").textContent = "準備中(" + t + ")..."; };   // 確認用: どこで止まっているか表示
+const step = (t) => { lastStep = t; if(DEBUG && $("spin").disabled) $("spin").textContent = "準備中(" + t + " / " + VERSION + ")..."; };   // 確認用: どこで止まっているか表示
 
 async function main(){
   setupRedeem(); showRates(); watchStall();
@@ -432,8 +433,10 @@ async function main(){
       if(idTokenExpired()){ step("期限切れ→再ログイン"); if(refreshLogin()) return; }
       else { try{ sessionStorage.removeItem("relogin"); }catch(e){} }
       step("3 本人情報");
-      const p = await liff.getProfile();
-      userId = p.userId; $("who").textContent = p.displayName + " さん";
+      // 名前(profile)は使わない。起動直後に名前を取ると、LINEの「アクセス許可」の画面が出るため。
+      // ユーザーID(openid)は、IDトークンから取れる。
+      const idt = liff.getDecodedIDToken();
+      if(idt && idt.sub) userId = idt.sub;
     }catch(e){
       fail("LINEから開いてください。<br>うまく開けない場合は、LINEアプリを最新版に更新してから、もう一度QRコードを読み取ってください。");
       return;
