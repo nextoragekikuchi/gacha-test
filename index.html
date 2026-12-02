@@ -96,6 +96,16 @@ summary{cursor:pointer; text-align:center}
 .result.redeemed .redeem,.result.redeemed .redeem-help{display:none}
 .result.redeemed .done{display:block}
 .result.miss .panel{display:none}
+.sess{margin:0 0 10px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.03em}
+.sess small{font-size:13px; font-weight:700; color:#cfe4f6; margin-left:6px}
+.limit{margin:-6px 0 12px; font-size:14px; font-weight:700; color:var(--mute); font-variant-numeric:tabular-nums}
+.limit.soon{color:#c46a00}
+.redeem[hidden],.redeem-help[hidden]{display:none}
+.confirm{margin-top:0}
+body.is-expired{background:#4f5a65}
+.expired{padding-top:8vh}
+.exp-mark{margin:0 0 22px; padding:18px 10px; border:5px dashed #fff; border-radius:16px; font-size:40px; font-weight:900; letter-spacing:.04em}
+.exp-msg{margin:0 0 22px; font-size:17px; font-weight:700; line-height:1.7}
 
 .flash{position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none}
 .flash.go{animation:flash .7s ease-out}
@@ -151,6 +161,7 @@ body.is-used{background:#a8201a}
   </section>
 
   <section class="result" id="result" aria-live="polite">
+    <p class="sess" id="sess"></p>
     <p class="valid">● 未受け取り(有効)</p>
     <div class="card-wrap">
       <div class="card" id="card">
@@ -165,6 +176,7 @@ body.is-used{background:#a8201a}
     <p class="msg" id="msg"></p>
     <div class="panel">
       <p class="clock" id="clock"></p>
+      <p class="limit" id="limit"></p>
       <button class="redeem" id="redeem"><span>景品を受け取ったら押してください</span></button>
       <p class="redeem-help">スタッフに画面を見せて、景品を受け取ってから押します。押したあとは取り消せません。</p>
       <div class="confirm" id="confirm" hidden><p>景品を受け取りましたか?</p><button id="yes">はい、受け取りました</button><button id="no">まだ</button></div>
@@ -176,6 +188,12 @@ body.is-used{background:#a8201a}
     <p class="used-mark">引き換え済み</p>
     <p class="used-msg">既に景品と引き換え済みです。<br>また次の回にお越しください。</p>
     <p class="used-info" id="usedInfo"></p>
+  </section>
+
+  <section class="expired" id="expired" hidden>
+    <p class="exp-mark">有効期限切れ</p>
+    <p class="exp-msg">この結果は、有効期限が過ぎたか、<br>回が終わったため、使えません。<br>スタッフにお声がけください。</p>
+    <p class="used-info" id="expInfo"></p>
   </section>
 
   <section class="err" id="err"></section>
@@ -194,7 +212,7 @@ const SPIN_URL   = "https://gfxwexcxvbganfulcqbg.supabase.co/functions/v1/hyper-
 const FRIEND_URL = "https://line.me/R/ti/p/%40856psjif";   // 公式アカウントの友だち追加ページ
 const RATE_NOTE  = "各回、先着80名の抽選枠に、SRが1名、Rが5名含まれます。枠を過ぎた場合はNになります。参加には公式アカウントの友だち登録が必要です。";
 const DEBUG      = ENV === "dev" || location.hash === "#preview" || /[?&]debug=1/.test(location.search);   // テスト用の表示は、開発用と #preview のときだけ
-const VERSION    = "2026-12-01a";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
+const VERSION    = "2026-12-02a";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
 const SHOW_RATES = true;    // 抽選のルールを画面に表示する
 /* rarity: SSR / SR / R / N     art: camera / sd / cf   img: 自社の画像URL(指定すると art より優先) */
 const PRIZES = [
@@ -249,13 +267,56 @@ function showUsed(res, when){
   $("result").classList.remove("show");
   $("used").hidden = false;
   document.body.classList.add("is-used");
+  stopWatch();
   let t = "";
+  if(res && res.session_name) t += res.session_name + "\n";
   if(res && res.name) t += "景品: " + res.name;
   if(when){
     const d = new Date(when);
     if(!isNaN(d)) t += (t ? "\n" : "") + "受け取り: " + d.toLocaleTimeString("ja-JP", { hour:"2-digit", minute:"2-digit" });
   }
   $("usedInfo").textContent = t;
+}
+
+/* 有効期限切れの全面表示(灰色の画面) */
+function showExpired(res, why){
+  stopWatch();
+  $("stage").style.display = "none";
+  $("result").classList.remove("show");
+  $("used").hidden = true;
+  $("expired").hidden = false;
+  document.body.classList.remove("is-used");
+  document.body.classList.add("is-expired");
+  let t = "";
+  if(res && res.session_name) t += res.session_name + "\n";
+  if(res && res.name) t += "景品: " + res.name + "\n";
+  t += why || "";
+  $("expInfo").textContent = t.trim();
+}
+
+/* 結果の表示中: 期限の残りを数え、回が切り替わっていないかを20秒ごとに確かめる */
+let pollTimer = null;
+function stopWatch(){ if(pollTimer){ clearInterval(pollTimer); pollTimer = null; } }
+function serverNow(){ return Date.now() + ((current && current.offset) || 0); }
+function fmtTime(ms){ return new Date(ms).toLocaleTimeString("ja-JP", { hour:"2-digit", minute:"2-digit" }); }
+function updateLimit(){
+  if(!current || !current.expiresMs || current.redeemed || $("result").classList.contains("show") === false) return;
+  const left = current.expiresMs - serverNow();
+  if(left <= 0){ showExpired(current, "有効期限: " + fmtTime(current.expiresMs) + "まで"); return; }
+  const m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+  $("limit").textContent = "有効期限 " + fmtTime(current.expiresMs) + "まで(あと " + m + ":" + String(sec).padStart(2, "0") + ")";
+  $("limit").classList.toggle("soon", left < 5 * 60000);
+}
+function startWatch(){
+  stopWatch();
+  if(PREVIEW || !current || !current.session_id) return;
+  pollTimer = setInterval(async () => {
+    const st = await myStatus();
+    if(!st || st.unknown) return;                       // 通信できないときは、何もしない
+    if(!st.drawn || st.session_id !== current.session_id){ showExpired(current, "回が切り替わりました"); return; }
+    if(st.redeemed){ showUsed(st, st.redeemed_at); return; }
+    if(st.expired){ showExpired(st, "有効期限: " + fmtTime(Date.parse(st.expires_at)) + "まで"); }
+  }, 20000);
 }
 
 /* 開いた時点で、この回にすでに引いたかをサーバーに聞く(抽選はしない) */
@@ -265,12 +326,12 @@ async function myStatus(){
     return sv ? { drawn:true, rarity:sv.rarity, name:sv.name, art:sv.art, redeemed:!!sv.redeemed } : { drawn:false };
   }
   try{
-    if(idTokenExpired()) return { drawn:false };
+    if(idTokenExpired()) return { drawn:false, unknown:true };
     const r = await fetch(SPIN_URL, { method:"POST", headers:{ "Content-Type":"application/json" },
       body:JSON.stringify({ action:"status", idToken:liff.getIDToken() }) });
-    if(!r.ok) return { drawn:false };
+    if(!r.ok) return { drawn:false, unknown:true };
     return await r.json();
-  }catch(e){ return { drawn:false }; }
+  }catch(e){ return { drawn:false, unknown:true }; }
 }
 
 function errorText(e){
@@ -292,7 +353,7 @@ async function getResult(){
     const data = await r.json().catch(() => ({}));
     if(data.error === "token_expired" && refreshLogin()) await new Promise(() => {});
     if(!r.ok) throw new Error(data.error || "server_error");
-    return { rarity:data.rarity, name:data.name, win:true, art:data.art, img:data.img || "", redeemed:!!data.redeemed, already:!!data.already };
+    return Object.assign({}, data, { win:true, img:data.img || "", redeemed:!!data.redeemed, already:!!data.already });
   }
   return dummyResult();
 }
@@ -316,6 +377,14 @@ function showRates(){
 
 function showResult(res, animate){
   current = res;
+  if(res.server_now) res.offset = Date.parse(res.server_now) - Date.now();
+  if(res.expires_at) res.expiresMs = Date.parse(res.expires_at);
+  $("sess").innerHTML = "";
+  if(res.session_name){
+    $("sess").textContent = res.session_name;
+    if(res.drawn_at){ const sm = document.createElement("small"); sm.textContent = "抽選 " + fmtTime(Date.parse(res.drawn_at)); $("sess").append(sm); }
+  }
+  $("limit").textContent = "";
   $("stage").style.display = "none";
   const card = $("card");
   card.dataset.r = res.rarity;
@@ -330,10 +399,11 @@ function showResult(res, animate){
   box.classList.toggle("redeemed", !!res.redeemed);
   box.classList.add("show");
   if(animate){ setTimeout(() => card.classList.add("flipped"), 350); } else { card.classList.add("flipped"); }
+  updateLimit(); startWatch();
 }
 
 /* 画面に現在時刻を出し続ける(スクリーンショットの使い回し防止) */
-const tick = () => { $("clock").textContent = new Date().toLocaleTimeString("ja-JP"); };
+const tick = () => { $("clock").textContent = new Date().toLocaleTimeString("ja-JP"); updateLimit(); };
 tick(); setInterval(tick, 1000);
 
 async function spin(){
@@ -350,7 +420,7 @@ async function spin(){
   }
   if(res.already){                      // 念のため: すでに引いていた場合は演出せずに切り替える
     lens.classList.remove("charge");
-    if(res.redeemed){ showUsed(res); } else { showResult(res, false); }
+    if(res.redeemed){ showUsed(res, res.redeemed_at); } else if(res.expired){ showExpired(res); } else { showResult(res, false); }
     return;
   }
   lens.dataset.r = res.rarity;          // ここで光の色がレア度の色に変わる
@@ -363,24 +433,32 @@ async function spin(){
 
 /* 参加者が自分で「受け取り済み」にする(スタッフの操作は不要) */
 function setupRedeem(){
-  $("redeem").onclick = () => { $("confirm").hidden = false; };
-  $("no").onclick = () => { $("confirm").hidden = true; };
+  const ask = (on) => {                 // 確認を、ボタンがあった場所にそのまま出す
+    $("redeem").hidden = on; document.querySelector(".redeem-help").hidden = on; $("confirm").hidden = !on;
+    (on ? $("confirm") : $("redeem")).scrollIntoView({ behavior:"smooth", block:"center" });
+  };
+  $("redeem").onclick = () => ask(true);
+  $("no").onclick = () => ask(false);
   $("yes").onclick = async () => {
-    $("yes").disabled = true;
+    $("yes").disabled = true; $("yes").textContent = "記録しています...";
     try{
       if(PREVIEW){ const res = store(KEY()) || {}; res.redeemed = true; store(KEY(), res); }
       else{
         if(idTokenExpired()) throw new Error("token_expired");
         const r = await fetch(SPIN_URL, { method:"POST", headers:{ "Content-Type":"application/json" },
           body:JSON.stringify({ action:"redeem", idToken:liff.getIDToken() }) });
+        const data = await r.json().catch(() => ({}));
+        if(data.error === "no_draw"){ showExpired(current, "回が切り替わりました"); return; }
         if(!r.ok) throw new Error("redeem_failed");
+        if(data.expired && !data.redeemed){ showExpired(data, "有効期限: " + fmtTime(Date.parse(data.expires_at)) + "まで"); return; }
       }
-      $("confirm").hidden = true; showUsed(current, new Date());
+      showUsed(current, new Date());
     }catch(e){
-      $("confirm").hidden = true;
+      ask(false);
       $("msg").textContent = "記録に失敗しました。もう一度お試しください。";
+      $("msg").scrollIntoView({ behavior:"smooth", block:"center" });
     }
-    $("yes").disabled = false;
+    $("yes").disabled = false; $("yes").textContent = "はい、受け取りました";
   };
 }
 
@@ -447,7 +525,8 @@ async function main(){
   markReady();
   if(st.drawn){
     if(st.redeemed){ showUsed(st, st.redeemed_at); return; }     // 引き換え済み: 赤い画面
-    showResult({ rarity:st.rarity, name:st.name, win:true, art:st.art, img:st.img || "", redeemed:false }, false);   // 未受け取り: 演出なしでカード
+    if(st.expired){ showExpired(st, "有効期限: " + fmtTime(Date.parse(st.expires_at)) + "まで"); return; }   // 期限切れ: 灰色の画面
+    showResult(Object.assign({}, st, { win:true, img:st.img || "", redeemed:false }), false);   // 未受け取り: 演出なしでカード
     return;
   }   // 2回目以降は同じ結果を表示
   $("spin").textContent = "ガチャを回す"; $("spin").disabled = false;
