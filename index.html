@@ -27,7 +27,7 @@ h1{margin:0; font-size:34px; line-height:1.15; font-style:italic; font-weight:90
 
 /* lens + shutter */
 .lens{position:relative; width:min(78vw,300px); aspect-ratio:1; margin:8px auto 18px}
-.lens[data-r=SSR]{--rc:#ffc83d} .lens[data-r=SR]{--rc:#b57bff} .lens[data-r=R]{--rc:#3ec6ff} .lens[data-r=N]{--rc:#c9d6e3}
+.lens[data-r=SR]{--rc:#ffc83d} .lens[data-r=R]{--rc:#3ec6ff} .lens[data-r=N]{--rc:#c9d6e3}
 .rays{position:absolute; inset:-34%; opacity:0; border-radius:50%; pointer-events:none;
   background:repeating-conic-gradient(var(--rc) 0 5deg,transparent 5deg 20deg);
   -webkit-mask-image:radial-gradient(circle,#000 18%,transparent 62%); mask-image:radial-gradient(circle,#000 18%,transparent 62%)}
@@ -44,6 +44,16 @@ h1{margin:0; font-size:34px; line-height:1.15; font-style:italic; font-weight:90
 @keyframes turn{to{transform:rotate(360deg)}}
 @keyframes charge{0%{transform:rotate(0)} 100%{transform:rotate(300deg)}}
 @keyframes pulse{from{opacity:.4} to{opacity:1}}
+/* 溜めの演出(A賞・B賞のときだけ): 光が虹色に変わり、レンズが震えて、光が強まる */
+.lens.tease{--rc:#ff5a5a}
+.lens.tease .rays{opacity:1; animation:turn 1.4s linear infinite, rainbow 1s linear infinite}
+.lens.tease .halo{opacity:1; stroke-width:6; animation:rainbow 1s linear infinite}
+.lens.tease svg{animation:shake .09s linear infinite alternate}
+.lens.tease.big .rays{animation:turn .8s linear infinite, rainbow .7s linear infinite}
+.lens.tease.big{animation:grow 2.4s ease-in forwards}
+@keyframes rainbow{from{filter:hue-rotate(0deg)} to{filter:hue-rotate(360deg)}}
+@keyframes shake{from{transform:translate(-2px,1px)} to{transform:translate(2px,-1px)}}
+@keyframes grow{to{transform:scale(1.08)}}
 
 .spin{position:relative; z-index:2; width:100%; padding:17px; border:0; border-radius:16px; background:linear-gradient(#ffe27a,var(--gold)); color:var(--ink);
   font-size:22px; font-weight:900; letter-spacing:.06em; box-shadow:0 6px 0 #c98f00,0 10px 18px rgba(0,0,0,.35)}
@@ -67,15 +77,15 @@ summary{cursor:pointer; text-align:center}
 .face{position:absolute; inset:0; border-radius:18px; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden}
 .back{background:linear-gradient(135deg,var(--deep),#0a4f8f); border:3px solid #7fc4ee; display:flex; align-items:center; justify-content:center; font-weight:900; font-style:italic; font-size:22px}
 .front{transform:rotateY(180deg); background:#f4f9fe; color:var(--ink); border:5px solid var(--rc); box-shadow:0 0 28px var(--rc); display:flex; flex-direction:column}
-.card[data-r=SSR]{--rc:#ffc83d} .card[data-r=SR]{--rc:#b57bff} .card[data-r=R]{--rc:#3ec6ff} .card[data-r=N]{--rc:#c9d6e3}
-.band{display:flex; justify-content:space-between; align-items:center; padding:8px 14px; background:var(--rc); color:#12263a; font-weight:900}
+.card[data-r=SR]{--rc:#ffc83d} .card[data-r=R]{--rc:#3ec6ff} .card[data-r=N]{--rc:#c9d6e3}
+.band{display:flex; justify-content:center; align-items:center; padding:8px 14px; background:var(--rc); color:#12263a; font-weight:900}
 .band .rk{font-size:26px; font-style:italic; letter-spacing:.03em}
 .stars{font-size:15px; letter-spacing:1px}
 .art{flex:1; display:flex; align-items:center; justify-content:center; padding:14px;
   background:radial-gradient(circle,#fff 0,#dcecf9 70%)}
 .art svg,.art img{max-width:86%; max-height:200px; object-fit:contain; filter:drop-shadow(0 6px 6px rgba(11,47,92,.3))}
 .pname{padding:12px 10px 16px; font-size:20px; font-weight:900; line-height:1.3}
-.card[data-r=SSR] .front::after,.card[data-r=SR] .front::after{content:""; position:absolute; inset:0;
+.card[data-r=SR] .front::after,.card[data-r=R] .front::after{content:""; position:absolute; inset:0;
   background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%); transform:translateX(-120%); animation:shine 1.4s .9s ease-out forwards}
 @keyframes shine{to{transform:translateX(120%)}}
 
@@ -96,6 +106,22 @@ summary{cursor:pointer; text-align:center}
 .result.redeemed .redeem,.result.redeemed .redeem-help{display:none}
 .result.redeemed .done{display:block}
 .result.miss .panel{display:none}
+/* 結果の表示中は、上の見出しを小さくして、カードも画面の高さに合わせて縮める(ボタンを最初の画面に収める) */
+body.has-result main{padding-top:10px}
+body.has-result h1{font-size:22px; -webkit-text-stroke:3px var(--blue)}
+body.has-result .ribbon{margin:4px 0 8px; font-size:12px}
+body.has-result .who{display:none}
+body.has-result .card-wrap{height:min(300px,38vh); width:calc(min(300px,38vh) * .74); margin-bottom:10px}
+body.has-result .art{min-height:0; padding:8px}
+body.has-result .art svg,body.has-result .art img{max-height:100%}
+body.has-result .band .rk{font-size:22px}
+body.has-result .pname{padding:8px 8px 10px; font-size:18px}
+body.has-result .msg{margin:0 0 10px; font-size:13px; line-height:1.5}
+body.has-result .sess{margin:0 0 6px; font-size:16px}
+body.has-result .valid{margin:0 0 8px; padding:4px 14px; font-size:13px}
+body.has-result .panel{padding:12px 14px}
+body.has-result .clock{margin:0 0 6px; font-size:20px}
+body.has-result .limit{margin:0 0 8px}
 .sess{margin:0 0 10px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.03em}
 .sess small{font-size:13px; font-weight:700; color:#cfe4f6; margin-left:6px}
 .limit{margin:-6px 0 12px; font-size:14px; font-weight:700; color:var(--mute); font-variant-numeric:tabular-nums}
@@ -120,7 +146,7 @@ body.is-used{background:#a8201a}
 .used-msg{margin:0 0 22px; font-size:19px; font-weight:700; line-height:1.7}
 .used-info{margin:0; font-size:14px; color:#ffd9d6; white-space:pre-line}
 @media (prefers-reduced-motion:reduce){
-  .lens.charge .rays,.lens.charge .rot,.lens.charge .halo,.card[data-r] .front::after{animation:none}
+  .lens.charge .rays,.lens.charge .rot,.lens.charge .halo,.card[data-r] .front::after,.lens.tease .rays,.lens.tease .halo,.lens.tease svg,.lens.tease.big{animation:none}
   .card,.blade{transition:none}
 }
 </style>
@@ -128,7 +154,7 @@ body.is-used{background:#a8201a}
 <body>
 <main>
   <h1>Nextorageガチャ</h1>
-  <span class="ribbon">メモリーカード ガチャ</span>
+  <span class="ribbon">イベント限定抽選会</span>
   <p class="who" id="who"></p>
 
   <section id="stage">
@@ -167,7 +193,7 @@ body.is-used{background:#a8201a}
       <div class="card" id="card">
         <div class="face back">Nextorage</div>
         <div class="face front">
-          <div class="band"><span class="rk" id="rk"></span><span class="stars" id="stars"></span></div>
+          <div class="band"><span class="rk" id="rk"></span></div>
           <div class="art" id="art"></div>
           <div class="pname" id="pname"></div>
         </div>
@@ -210,16 +236,17 @@ const ENV        = ENV_MATCH ? ENV_MATCH[1] : "prod";   // 本番用のエンド
 const LIFF_ID    = LIFF_IDS[ENV];
 const SPIN_URL   = "https://gfxwexcxvbganfulcqbg.supabase.co/functions/v1/hyper-endpoint";
 const FRIEND_URL = "https://line.me/R/ti/p/%40856psjif";   // 公式アカウントの友だち追加ページ
-const RATE_NOTE  = "各回、先着80名の抽選枠に、SRが1名、Rが5名含まれます。枠を過ぎた場合はNになります。参加には公式アカウントの友だち登録が必要です。";
+const RATE_NOTE  = "各回、先着80名の抽選枠に、A賞が5名、B賞が30名含まれます。それ以外の方と、81人目以降の方は参加賞です。参加には公式アカウントの友だち登録が必要です。";
 const DEBUG      = ENV === "dev" || location.hash === "#preview" || /[?&]debug=1/.test(location.search);   // テスト用の表示は、開発用と #preview のときだけ
-const VERSION    = "2026-12-02a";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
+const VERSION    = "2026-12-02c";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
 const SHOW_RATES = true;    // 抽選のルールを画面に表示する
-/* rarity: SSR / SR / R / N     art: camera / sd / cf   img: 自社の画像URL(指定すると art より優先) */
+/* rarity(データベースの記号): SR = A賞 / R = B賞 / N = 参加賞     art: camera / sd / cf   img: 画像URL(art より優先) */
+const LABELS = { SR:"A賞", R:"B賞", N:"参加賞" };
+/* #preview(LINE外のデザイン確認)用の仮の景品 */
 const PRIZES = [
-  { rarity:"SSR", name:"景品A(仮)", weight:1,  win:true, art:"camera", img:"" },
-  { rarity:"SR",  name:"景品B(仮)", weight:4,  win:true, art:"cf",     img:"" },
-  { rarity:"R",   name:"景品C(仮)", weight:15, win:true, art:"sd",     img:"" },
-  { rarity:"N",   name:"参加賞(仮)", weight:30, win:true, art:"sd",     img:"" }
+  { rarity:"SR", name:"SDカード",         weight:5,  win:true, art:"sd", img:"" },
+  { rarity:"R",  name:"マジッククロス",   weight:30, win:true, art:"cf", img:"" },
+  { rarity:"N",  name:"アクリルカラビナ", weight:45, win:true, art:"sd", img:"" }
 ];
 /* ======================================================== */
 
@@ -270,7 +297,7 @@ function showUsed(res, when){
   stopWatch();
   let t = "";
   if(res && res.session_name) t += res.session_name + "\n";
-  if(res && res.name) t += "景品: " + res.name;
+  if(res && res.name) t += "景品: " + (LABELS[res.rarity] ? LABELS[res.rarity] + " " : "") + res.name;
   if(when){
     const d = new Date(when);
     if(!isNaN(d)) t += (t ? "\n" : "") + "受け取り: " + d.toLocaleTimeString("ja-JP", { hour:"2-digit", minute:"2-digit" });
@@ -289,7 +316,7 @@ function showExpired(res, why){
   document.body.classList.add("is-expired");
   let t = "";
   if(res && res.session_name) t += res.session_name + "\n";
-  if(res && res.name) t += "景品: " + res.name + "\n";
+  if(res && res.name) t += "景品: " + (LABELS[res.rarity] ? LABELS[res.rarity] + " " : "") + res.name + "\n";
   t += why || "";
   $("expInfo").textContent = t.trim();
 }
@@ -388,16 +415,16 @@ function showResult(res, animate){
   $("stage").style.display = "none";
   const card = $("card");
   card.dataset.r = res.rarity;
-  $("rk").textContent = res.rarity;
-  $("stars").textContent = "★".repeat(STARS[res.rarity] || 1);
+  $("rk").textContent = LABELS[res.rarity] || res.rarity;
   $("pname").textContent = res.name;
   if(res.img){ const im = new Image(); im.alt = ""; im.src = res.img; $("art").replaceChildren(im); }
   else { $("art").innerHTML = ART[res.art] || ART.sd; }
-  $("msg").textContent = res.win ? "おめでとうございます!スタッフにこの画面をお見せください。" : "ご参加ありがとうございました。";
+  $("msg").textContent = res.rarity === "N" ? "ご参加ありがとうございます!スタッフにこの画面をお見せください。" : "おめでとうございます!スタッフにこの画面をお見せください。";
   const box = $("result");
   box.classList.toggle("miss", !res.win);
   box.classList.toggle("redeemed", !!res.redeemed);
   box.classList.add("show");
+  document.body.classList.add("has-result");
   if(animate){ setTimeout(() => card.classList.add("flipped"), 350); } else { card.classList.add("flipped"); }
   updateLimit(); startWatch();
 }
@@ -422,6 +449,12 @@ async function spin(){
     lens.classList.remove("charge");
     if(res.redeemed){ showUsed(res, res.redeemed_at); } else if(res.expired){ showExpired(res); } else { showResult(res, false); }
     return;
+  }
+  if(res.rarity === "SR" || res.rarity === "R"){   // 溜めの演出: A賞は長く強く、B賞は短め
+    lens.classList.add("tease");
+    if(res.rarity === "SR") lens.classList.add("big");
+    await wait(res.rarity === "SR" ? 2400 : 1400);
+    lens.classList.remove("tease", "big");
   }
   lens.dataset.r = res.rarity;          // ここで光の色がレア度の色に変わる
   lens.classList.add("open");
