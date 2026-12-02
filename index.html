@@ -238,7 +238,7 @@ const SPIN_URL   = "https://gfxwexcxvbganfulcqbg.supabase.co/functions/v1/hyper-
 const FRIEND_URL = "https://line.me/R/ti/p/%40856psjif";   // 公式アカウントの友だち追加ページ
 const RATE_NOTE  = "各回、先着80名の抽選枠に、A賞が5名、B賞が30名含まれます。それ以外の方と、81人目以降の方は参加賞です。参加には公式アカウントの友だち登録が必要です。";
 const DEBUG      = ENV === "dev" || location.hash === "#preview" || /[?&]debug=1/.test(location.search);   // テスト用の表示は、開発用と #preview のときだけ
-const VERSION    = "2026-12-02c";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
+const VERSION    = "2026-12-02d";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
 const SHOW_RATES = true;    // 抽選のルールを画面に表示する
 /* rarity(データベースの記号): SR = A賞 / R = B賞 / N = 参加賞     art: camera / sd / cf   img: 画像URL(art より優先) */
 const LABELS = { SR:"A賞", R:"B賞", N:"参加賞" };
@@ -425,8 +425,46 @@ function showResult(res, animate){
   box.classList.toggle("redeemed", !!res.redeemed);
   box.classList.add("show");
   document.body.classList.add("has-result");
-  if(animate){ setTimeout(() => card.classList.add("flipped"), 350); } else { card.classList.add("flipped"); }
+  if(animate){
+    setTimeout(() => card.classList.add("flipped"), 350);
+    if(res.rarity === "SR" || res.rarity === "R") setTimeout(() => confetti(res.rarity === "SR"), 750);   // めくれる途中で紙吹雪
+  } else { card.classList.add("flipped"); }
   updateLimit(); startWatch();
+}
+
+/* 紙吹雪(A賞・B賞): A賞は多く長め。画面の上の重ねた画面に描くので、ボタンの操作は邪魔しない */
+function confetti(big){
+  if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas");
+  cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50";
+  document.body.append(cv);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const colors = big ? ["#ffc83d","#ffe27a","#ffffff","#ff7aa8","#3ec6ff"] : ["#3ec6ff","#9fd8ff","#ffffff","#ffc83d"];
+  const n = big ? 220 : 110, life = big ? 4200 : 2800;
+  const ps = [];
+  for(let i = 0; i < n; i++){
+    const fromLeft = i % 2 === 0;           // 左右の下から、斜め上に打ち上げる
+    ps.push({ x: fromLeft ? -10 : W + 10, y: H * (0.55 + Math.random() * 0.3),
+      vx: (fromLeft ? 1 : -1) * (3 + Math.random() * 6), vy: -(9 + Math.random() * 9),
+      w: 6 + Math.random() * 6, h: 3 + Math.random() * 5, r: Math.random() * 6.28, vr: (Math.random() - .5) * .4,
+      c: colors[i % colors.length], d: Math.random() * (big ? 900 : 400) });
+  }
+  const t0 = performance.now();
+  (function frame(now){
+    const t = now - t0;
+    g.clearRect(0, 0, W, H);
+    for(const p of ps){
+      if(t < p.d) continue;
+      p.vy += 0.28; p.vx *= 0.985; p.vy = Math.min(p.vy, 4.5);   // 重力と空気の抵抗で、ひらひら落ちる
+      p.x += p.vx + Math.sin((t + p.d) / 220) * 0.8; p.y += p.vy; p.r += p.vr;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.scale(1, Math.cos(p.r * 2));
+      g.globalAlpha = Math.max(0, Math.min(1, (life - t) / 600));
+      g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore();
+    }
+    if(t < life) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
 }
 
 /* 画面に現在時刻を出し続ける(スクリーンショットの使い回し防止) */
