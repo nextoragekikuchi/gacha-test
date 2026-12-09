@@ -76,6 +76,7 @@ function render(d){
     st.append(
       row("引いた人数", a.total + "人"),
       row("抽選枠の残り", Math.max(0, a.pool_size - a.total) + " / " + a.pool_size),
+      ...(a.sp > 0 ? [row("SP賞", a.sp_out + " / " + a.sp + "個")] : []),
       row("A賞", a.sr_out + " / " + a.sr + "個"),
       row("B賞", a.r_out + " / " + a.r + "個"),
       row("参加賞", a.n_out + "個"),
