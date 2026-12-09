@@ -153,11 +153,10 @@ body.has-result .msg{margin:0 0 10px; font-size:13px; line-height:1.5}
 body.has-result .sess{margin:0 0 6px; font-size:16px}
 body.has-result .valid{margin:0 0 8px; padding:4px 14px; font-size:13px}
 body.has-result .panel{padding:12px 14px}
-body.has-result .clock{margin:0 0 6px; font-size:20px}
-body.has-result .limit{margin:0 0 8px}
+body.has-result .limit{margin:0 0 10px}
 .sess{margin:0 0 10px; font-size:18px; font-weight:900; color:#fff; letter-spacing:.03em}
 .sess small{font-size:13px; font-weight:700; color:#cfe4f6; margin-left:6px}
-.limit{margin:-6px 0 12px; font-size:14px; font-weight:700; color:var(--mute); font-variant-numeric:tabular-nums}
+.limit{margin:0 0 12px; font-size:18px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums}
 .limit.soon{color:#c46a00}
 .redeem[hidden],.redeem-help[hidden]{display:none}
 .confirm{margin-top:0}
@@ -235,7 +234,6 @@ body.is-used{background:#a8201a}
     </div>
     <p class="msg" id="msg"></p>
     <div class="panel">
-      <p class="clock" id="clock"></p>
       <p class="limit" id="limit"></p>
       <button class="redeem" id="redeem"><span>景品を受け取ったら押してください</span></button>
       <p class="redeem-help">スタッフに画面を見せて、景品を受け取ってから押します。押したあとは取り消せません。</p>
@@ -272,7 +270,7 @@ const SPIN_URL   = "https://gfxwexcxvbganfulcqbg.supabase.co/functions/v1/hyper-
 const FRIEND_URL = "https://line.me/R/ti/p/%40856psjif";   // 公式アカウントの友だち追加ページ
 const RATE_NOTE  = "各回、先着80名の抽選枠に、A賞が5名、B賞が30名含まれます(第16〜18回は、SP賞5名も含まれます)。それ以外の方と、81人目以降の方は参加賞です。参加には公式アカウントの友だち登録が必要です。";
 const DEBUG      = ENV === "dev" || location.hash === "#preview" || /[?&]debug=1/.test(location.search);   // テスト用の表示は、開発用と #preview のときだけ
-const VERSION    = "2026-12-09a";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
+const VERSION    = "2026-12-09b";   // 画面を直したら、ここも変える(どの版が動いているかの確認用)
 const SHOW_RATES = true;    // 抽選のルールを画面に表示する
 /* rarity(データベースの記号): SP = SP賞(第16〜18回のみ) / SR = A賞 / R = B賞 / N = 参加賞     art: camera / sd / cf   img: 画像URL(art より優先) */
 const LABELS = { SP:"SP賞", SR:"A賞", R:"B賞", N:"参加賞" };
@@ -523,7 +521,7 @@ async function cutIn(){
 }
 
 /* 画面に現在時刻を出し続ける(スクリーンショットの使い回し防止) */
-const tick = () => { $("clock").textContent = new Date().toLocaleTimeString("ja-JP"); updateLimit(); };
+const tick = () => { updateLimit(); };   // 有効期限の残りを1秒ごとに更新(秒が動くので、スクリーンショットとも見分けられる)
 tick(); setInterval(tick, 1000);
 
 async function spin(){
